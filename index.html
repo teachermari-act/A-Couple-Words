@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>A Couple Words — by A Couple Teachers</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -196,29 +196,34 @@
     ASSETS.avatars.forEach(src => { const img = new Image(); img.src = src; });
 
     // =========================================================================
-    // PEERJS WITH GOOGLE STUN SERVERS FOR CROSS-NETWORK RELIABILITY
+    // CLOUD RELAY MULTIPLAYER (MQTT OVER SECURE WEBSOCKETS - PORT 443/8884)
+    // WORKS ACROSS 4G/5G, FIREWALLS, AND GITHUB PAGES WITH ZERO CONFIG
     // =========================================================================
-    const PEER_PREFIX = 'acw-esl-2026-';
-    const PEER_CONFIG = {
-      debug: 1,
-      config: {
-        iceServers: [
-          { urls: 'stun:stun.l.google.com:19302' },
-          { urls: 'stun:stun1.l.google.com:19302' },
-          { urls: 'stun:stun2.l.google.com:19302' },
-          { urls: 'stun:global.stun.twilio.com:3478' }
-        ]
-      }
-    };
+    const BROKERS = [
+      'wss://broker.emqx.io:8084/mqtt',
+      'wss://broker.hivemq.com:8884/mqtt'
+    ];
+    const TOPIC_PREFIX = 'acouplewords/v1/room/';
 
-    let peer = null;
-    let conn = null;
+    let mqttClient = null;
+    let currentTopic = '';
     let isHost = false;
+    let isRoomConnected = false;
 
     function destroyNetwork() {
-      if (conn) { try { conn.close(); } catch (e) {} conn = null; }
-      if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+      if (mqttClient) {
+        try { mqttClient.end(true); } catch (e) {}
+        mqttClient = null;
+      }
+      currentTopic = '';
       isHost = false;
+      isRoomConnected = false;
+    }
+
+    function publishMessage(payloadObj) {
+      if (mqttClient && mqttClient.connected && currentTopic) {
+        mqttClient.publish(currentTopic, JSON.stringify(payloadObj), { qos: 1 });
+      }
     }
 
     const state = {
@@ -315,9 +320,9 @@
       return map;
     }
 
-    function syncRoomToGuest() {
-      if (isHost && conn && conn.open && state.roomData) {
-        conn.send({ type: 'SYNC_STATE', roomData: state.roomData });
+    function syncRoomToAll() {
+      if (isHost && state.roomData) {
+        publishMessage({ type: 'SYNC_STATE', roomData: state.roomData });
       }
     }
 
@@ -343,7 +348,43 @@
       render();
     }
 
-    async function handleOnlineSubmit(actionType) {
+    function connectToBroker(brokerIndex, onConnected) {
+      const url = BROKERS[brokerIndex];
+      const clientId = 'acw_' + Math.random().toString(16).slice(2, 10);
+
+      const client = mqtt.connect(url, {
+        clientId,
+        clean: true,
+        connectTimeout: 6000,
+        reconnectPeriod: 2000
+      });
+
+      let settled = false;
+
+      client.on('connect', () => {
+        if (settled) return;
+        settled = true;
+        mqttClient = client;
+        onConnected(client);
+      });
+
+      client.on('error', (err) => {
+        console.warn('Broker error:', url, err);
+        if (!settled) {
+          settled = true;
+          try { client.end(true); } catch (e) {}
+          if (brokerIndex + 1 < BROKERS.length) {
+            connectToBroker(brokerIndex + 1, onConnected);
+          } else {
+            state.connStatus = 'error';
+            showToast('Could not reach cloud relay. Check internet.', 'error');
+            render();
+          }
+        }
+      });
+    }
+
+    function handleOnlineSubmit(actionType) {
       const nick = state.form.nickname.trim();
       const word = sanitizeWord(state.form.secretWord);
       const hint = state.form.hint.trim();
@@ -361,17 +402,18 @@
         won: false
       };
 
-      if (conn && conn.open && state.roomData) {
+      // Rematch inside an already connected room
+      if (isRoomConnected && mqttClient && mqttClient.connected && state.roomData) {
         if (isHost) {
           state.roomData.p1 = playerPayload;
           if (state.roomData.p1 && state.roomData.p2) {
             state.roomData.status = 'playing';
             state.roomData.turn = 'p1';
           }
-          syncRoomToGuest();
+          syncRoomToAll();
           applyRoomData(state.roomData);
         } else {
-          conn.send({ type: 'PLAYER_READY', playerPayload });
+          publishMessage({ type: 'PLAYER_READY', playerPayload });
           state.screen = 'lobby';
           render();
         }
@@ -395,101 +437,107 @@
         state.roomCode = code;
         state.mySlot = 'p1';
         isHost = true;
+        currentTopic = TOPIC_PREFIX + code;
 
-        peer = new Peer(PEER_PREFIX + code, PEER_CONFIG);
-
-        peer.on('open', () => {
-          state.connStatus = 'connected';
-          state.roomData = {
-            code,
-            status: 'waiting',
-            turn: 'p1',
-            p1: playerPayload,
-            p2: null
-          };
-          state.screen = 'lobby';
-          render();
-        });
-
-        peer.on('connection', (incomingConn) => {
-          conn = incomingConn;
-          conn.on('open', () => {
-            showToast('Opponent connected!', 'success');
-            syncRoomToGuest();
-          });
-          conn.on('data', (msg) => {
-            if (msg.type === 'PLAYER_READY') {
-              state.roomData.p2 = msg.playerPayload;
-              if (state.roomData.p1 && state.roomData.p2) {
-                state.roomData.status = 'playing';
-                state.roomData.turn = 'p1';
-              }
-              syncRoomToGuest();
-              applyRoomData(state.roomData);
-            } else if (msg.type === 'SUBMIT_GUESS') {
-              processGuessOnHost('p2', msg.guess);
-            } else if (msg.type === 'REQUEST_REMATCH') {
-              resetRoomForRematch();
+        connectToBroker(0, (client) => {
+          client.subscribe(currentTopic, { qos: 1 }, (err) => {
+            if (err) {
+              state.connStatus = 'error';
+              showToast('Failed to subscribe to room.', 'error');
+              render();
+              return;
             }
+            isRoomConnected = true;
+            state.connStatus = 'connected';
+            state.roomData = {
+              code,
+              status: 'waiting',
+              turn: 'p1',
+              p1: playerPayload,
+              p2: null
+            };
+            state.screen = 'lobby';
+            render();
           });
-          conn.on('close', () => showToast('Opponent disconnected.', 'error'));
-        });
 
-        peer.on('error', (err) => {
-          console.error('PeerJS Host Error:', err);
-          state.connStatus = 'error';
-          showToast(`Connection error (${err.type}). Try again.`, 'error');
-          render();
+          client.on('message', (topic, message) => {
+            if (topic !== currentTopic) return;
+            try {
+              const msg = JSON.parse(message.toString());
+              if (msg.type === 'GUEST_PING') {
+                syncRoomToAll();
+              } else if (msg.type === 'PLAYER_READY') {
+                state.roomData.p2 = msg.playerPayload;
+                if (state.roomData.p1 && state.roomData.p2) {
+                  state.roomData.status = 'playing';
+                  state.roomData.turn = 'p1';
+                }
+                showToast(`${msg.playerPayload.nickname} joined!`, 'success');
+                syncRoomToAll();
+                applyRoomData(state.roomData);
+              } else if (msg.type === 'SUBMIT_GUESS') {
+                processGuessOnHost('p2', msg.guess);
+              } else if (msg.type === 'REQUEST_REMATCH') {
+                resetRoomForRematch();
+              }
+            } catch (e) {}
+          });
         });
 
       } else {
         const code = sanitizeCode(state.roomCode);
         state.mySlot = 'p2';
         isHost = false;
+        currentTopic = TOPIC_PREFIX + code;
 
-        peer = new Peer(undefined, PEER_CONFIG);
-
-        peer.on('open', () => {
-          conn = peer.connect(PEER_PREFIX + code, { reliable: true });
-
-          const timeout = setTimeout(() => {
-            if (state.connStatus === 'connecting') {
+        connectToBroker(0, (client) => {
+          client.subscribe(currentTopic, { qos: 1 }, (err) => {
+            if (err) {
               state.connStatus = 'error';
-              showToast('Could not reach host. Check code or firewall.', 'error');
-              destroyNetwork();
+              showToast('Failed to join room channel.', 'error');
               render();
+              return;
             }
-          }, 12000);
 
-          conn.on('open', () => {
-            clearTimeout(timeout);
-            state.connStatus = 'connected';
-            conn.send({ type: 'PLAYER_READY', playerPayload });
-            state.screen = 'lobby';
-            render();
+            let joined = false;
+            const retryInterval = setInterval(() => {
+              if (joined || !mqttClient || !mqttClient.connected) {
+                clearInterval(retryInterval);
+                return;
+              }
+              publishMessage({ type: 'PLAYER_READY', playerPayload });
+            }, 1500);
+
+            const joinTimeout = setTimeout(() => {
+              clearInterval(retryInterval);
+              if (!joined) {
+                state.connStatus = 'error';
+                showToast('Room not found or host is not waiting.', 'error');
+                destroyNetwork();
+                render();
+              }
+            }, 12000);
+
+            // Send immediate join request
+            publishMessage({ type: 'PLAYER_READY', playerPayload });
+
+            client.on('message', (topic, message) => {
+              if (topic !== currentTopic) return;
+              try {
+                const msg = JSON.parse(message.toString());
+                if (msg.type === 'SYNC_STATE' && msg.roomData) {
+                  if (!joined) {
+                    joined = true;
+                    clearInterval(retryInterval);
+                    clearTimeout(joinTimeout);
+                    isRoomConnected = true;
+                    state.connStatus = 'connected';
+                  }
+                  applyRoomData(msg.roomData);
+                }
+              } catch (e) {}
+            });
           });
-
-          conn.on('data', (msg) => {
-            if (msg.type === 'SYNC_STATE') {
-              applyRoomData(msg.roomData);
-            }
-          });
-
-          conn.on('close', () => showToast('Host disconnected.', 'error'));
-          conn.on('error', (err) => {
-            clearTimeout(timeout);
-            console.error('Conn Error:', err);
-            state.connStatus = 'error';
-            showToast('Failed to connect to room.', 'error');
-            render();
-          });
-        });
-
-        peer.on('error', (err) => {
-          console.error('PeerJS Guest Error:', err);
-          state.connStatus = 'error';
-          showToast(`Room not found (${err.type}). Check the code!`, 'error');
-          render();
         });
       }
     }
@@ -522,7 +570,7 @@
         state.roomData.turn = slot;
       }
 
-      syncRoomToGuest();
+      syncRoomToAll();
       applyRoomData(state.roomData);
     }
 
@@ -532,7 +580,7 @@
       state.roomData.turn = 'p1';
       state.roomData.p1 = null;
       state.roomData.p2 = null;
-      syncRoomToGuest();
+      syncRoomToAll();
       applyRoomData(state.roomData);
     }
 
@@ -669,8 +717,8 @@
       } else {
         if (isHost) {
           processGuessOnHost('p1', guess);
-        } else if (conn && conn.open) {
-          conn.send({ type: 'SUBMIT_GUESS', guess });
+        } else {
+          publishMessage({ type: 'SUBMIT_GUESS', guess });
           render();
         }
       }
@@ -686,7 +734,7 @@
         render();
       } else {
         if (isHost) resetRoomForRematch();
-        else if (conn && conn.open) conn.send({ type: 'REQUEST_REMATCH' });
+        else publishMessage({ type: 'REQUEST_REMATCH' });
       }
     }
 
@@ -727,7 +775,7 @@
       }
 
       const setupTitle = isOnline
-        ? (conn && conn.open ? `Next Round — Room ${state.roomCode}` : 'Online Duel Setup')
+        ? (isRoomConnected ? `Next Round — Room ${state.roomCode}` : 'Online Duel Setup')
         : (state.localSetupStep === 1 ? 'Player 1 — Secret Setup' : 'Player 2 — Secret Setup');
 
       return `
@@ -741,11 +789,11 @@
                 A Couple Words
               </h1>
               <p class="text-slate-200 text-sm sm:text-base mt-1 font-semibold">
-                Fill Steps 1–4 below, then either create a room or enter your partner's code!
+                Fill Steps 1–4 below, then create a room or enter your partner's 5-letter code!
               </p>
             </div>
 
-            ${!(conn && conn.open) ? `
+            ${!isRoomConnected ? `
             <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-950/75 rounded-2xl mb-5 border border-white/10">
               <button onclick="setMode('online')" class="py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer ${isOnline ? 'bg-emerald-500 text-slate-950 shadow-lg' : 'text-slate-300 hover:text-white'}">
                 🌐 Online (2 Devices)
@@ -814,7 +862,7 @@
             </div>
 
             ${isOnline ? (
-              conn && conn.open ? `
+              isRoomConnected ? `
                 <button onclick="handleOnlineSubmit('rematch')"
                   class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display font-bold text-xl shadow-lg transition transform active:scale-98 cursor-pointer">
                   ✅ Lock In Secret Word

@@ -69,8 +69,8 @@
     }
 
     .word-tile {
-      width: clamp(44px, 7.2dvh, 74px);
-      height: clamp(44px, 7.2dvh, 74px);
+      width: clamp(46px, 7.6dvh, 76px);
+      height: clamp(46px, 7.6dvh, 76px);
       background-size: 100% 100%;
       background-repeat: no-repeat;
       background-position: center;
@@ -80,7 +80,7 @@
       justify-content: center;
       font-family: 'Fredoka', sans-serif;
       font-weight: 700;
-      font-size: clamp(1.35rem, 3.6dvh, 2.3rem);
+      font-size: clamp(1.4rem, 3.8dvh, 2.4rem);
       color: #ffffff;
       text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
       transition: transform 0.15s ease;
@@ -88,9 +88,9 @@
 
     @media (max-width: 480px) {
       .word-tile {
-        width: clamp(40px, 12.5vw, 54px);
-        height: clamp(40px, 12.5vw, 54px);
-        font-size: clamp(1.25rem, 5.5vw, 1.75rem);
+        width: clamp(42px, 13vw, 56px);
+        height: clamp(42px, 13vw, 56px);
+        font-size: clamp(1.3rem, 5.8vw, 1.8rem);
       }
     }
 
@@ -154,16 +154,6 @@
     .key-btn.key-correct { background: #16a34a; color: #ffffff; }
     .key-btn.key-present { background: #eab308; color: #ffffff; }
     .key-btn.key-absent  { background: #475569; color: #cbd5e1; }
-
-    @keyframes pulseTurn {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.65); }
-      50% { box-shadow: 0 0 0 10px rgba(52, 211, 153, 0); }
-    }
-    .active-turn-ring {
-      animation: pulseTurn 2s infinite;
-      border-color: #34d399 !important;
-      background: rgba(16, 185, 129, 0.22) !important;
-    }
   </style>
 </head>
 <body>
@@ -197,128 +187,28 @@
     Object.values(ASSETS.tiles).forEach(src => { const img = new Image(); img.src = src; });
     ASSETS.avatars.forEach(src => { const img = new Image(); img.src = src; });
 
-    // Built-in fallback mystery words (4-6 letters) so you can also play instantly without a student link!
-    const MYSTERY_BANK = [
-      { word: 'BRIDGE', hint: 'A structure built to cross over water or a road' },
-      { word: 'PLANET', hint: 'Earth, Mars, or Jupiter in space' },
-      { word: 'CASTLE', hint: 'A large medieval building where a king or queen lived' },
-      { word: 'FOREST', hint: 'A large area covered with many trees' },
-      { word: 'GUITAR', hint: 'A musical instrument with six strings' },
-      { word: 'ISLAND', hint: 'Land completely surrounded by water' },
-      { word: 'PENCIL', hint: 'Used for writing or drawing, with an eraser on top' },
-      { word: 'SUMMER', hint: 'The warmest season of the year' },
-      { word: 'WINDOW', hint: 'An opening in a wall made of glass to let light in' },
-      { word: 'GARDEN', hint: 'An outdoor space where flowers and plants grow' },
-      { word: 'COFFEE', hint: 'A popular hot morning drink made from roasted beans' },
-      { word: 'MARKET', hint: 'A place where people buy groceries and fresh food' },
-      { word: 'TRAVEL', hint: 'To go from one place or country to another' },
-      { word: 'CAMERA', hint: 'A device used to take photographs' },
-      { word: 'OCEAN', hint: 'A huge body of salt water covering most of Earth' },
-      { word: 'TIGER', hint: 'A large wild cat with orange fur and black stripes' },
-      { word: 'BREAD', hint: 'Baked food made from flour and water, used for sandwiches' },
-      { word: 'TRAIN', hint: 'A vehicle that runs on railway tracks' },
-      { word: 'CLOUD', hint: 'White or gray fluffy mass floating in the sky' },
-      { word: 'BOOK', hint: 'Pages bound together that you read' },
-      { word: 'STAR', hint: 'A bright point of light in the night sky' },
-      { word: 'TREE', hint: 'A tall plant with a wooden trunk and branches' }
-    ];
-
     // =========================================================================
-    // SECRET LINK ENCODING / DECODING (ZERO SERVER REQUIRED)
-    // =========================================================================
-    function encodeSecretPayload(obj) {
-      const json = JSON.stringify(obj);
-      const bytes = new TextEncoder().encode(json);
-      let bin = '';
-      bytes.forEach(b => { bin += String.fromCharCode(b); });
-      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-    }
-
-    function decodeSecretPayload(rawInput) {
-      if (!rawInput) return null;
-      let token = rawInput.trim();
-      // Extract ?s= parameter if user pasted a full URL
-      try {
-        if (token.includes('s=')) {
-          const match = token.match(/[?&]s=([A-Za-z0-9\-_]+)/);
-          if (match && match[1]) token = match[1];
-        }
-      } catch (e) {}
-
-      token = token.replace(/[^A-Za-z0-9\-_]/g, '');
-      if (!token) return null;
-
-      try {
-        let b64 = token.replace(/-/g, '+').replace(/_/g, '/');
-        while (b64.length % 4) b64 += '=';
-        const bin = atob(b64);
-        const bytes = new Uint8Array(bin.length);
-        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const json = new TextDecoder().decode(bytes);
-        const parsed = JSON.parse(json);
-        if (!parsed || !parsed.w || parsed.w.length < 4 || parsed.w.length > 6) return null;
-        return {
-          nickname: (parsed.n || 'Student').slice(0, 16),
-          avatar: ASSETS.avatars[parsed.a] || ASSETS.avatars[1],
-          secretWord: sanitizeWord(parsed.w),
-          hint: (parsed.h || '').slice(0, 80)
-        };
-      } catch (e) {
-        return null;
-      }
-    }
-
-    // =========================================================================
-    // APPLICATION STATE
+    // APPLICATION STATE (SINGLE ROUND — ONE WORD AT A TIME)
     // =========================================================================
     const state = {
-      screen: 'setup',       // 'setup' | 'game'
-      setupTab: 'host',      // 'host' (Teacher Screen-Share Match) | 'student' (Student Secret Link Generator)
-      showSecretWord: false, // Masked by default so screen sharing stays safe!
+      screen: 'setup',        // 'setup' | 'game'
+      showSecretWord: false,  // Masked by default for safe screen sharing
 
-      // Teacher (Host) Form
-      hostForm: {
-        nickname: 'Teacher',
+      // Setup form (configured by the word setter before/while sharing screen)
+      form: {
+        nickname: '',
         avatarIndex: 0,
         secretWord: '',
         hint: ''
       },
 
-      // Imported Student Data (from pasted link/code OR mystery bank)
-      importedStudent: null,
-      studentLinkInput: '',
-
-      // Student Link Generator Form (when student opens link on their own device)
-      studentGenForm: {
-        nickname: '',
-        avatarIndex: 1,
-        secretWord: '',
-        hint: ''
-      },
-      generatedLink: '',
-
-      // Match State
-      match: null,
+      // Active round data
+      game: null,
       currentGuess: '',
       revealingRow: -1,
       shakingRow: -1,
       showEndModal: false
     };
-
-    // Check URL on load for ?s=... (in case teacher opened student's link directly!)
-    (function checkInitialUrl() {
-      const params = new URLSearchParams(window.location.search);
-      const sParam = params.get('s');
-      if (sParam) {
-        const decoded = decodeSecretPayload(sParam);
-        if (decoded) {
-          state.importedStudent = decoded;
-          state.studentLinkInput = window.location.href;
-          // Clean URL bar without reloading so secret token isn't staring at the screen
-          window.history.replaceState({}, document.title, window.location.pathname);
-        }
-      }
-    })();
 
     // =========================================================================
     // UTILITIES
@@ -338,7 +228,7 @@
         el.style.opacity = '0';
         el.style.transform = 'translateY(-10px)';
         setTimeout(() => el.remove(), 300);
-      }, 3200);
+      }, 3000);
     }
 
     function sanitizeWord(str) {
@@ -386,98 +276,28 @@
     }
 
     // =========================================================================
-    // SETUP & LINK GENERATION ACTIONS
+    // GAME ACTIONS
     // =========================================================================
-    function handleGenerateStudentLink() {
-      const nick = state.studentGenForm.nickname.trim() || 'Student';
-      const word = sanitizeWord(state.studentGenForm.secretWord);
-      const hint = state.studentGenForm.hint.trim();
+    function handleStartRound() {
+      const nick = state.form.nickname.trim();
+      const word = sanitizeWord(state.form.secretWord);
+      const hint = state.form.hint.trim();
 
+      if (!nick) {
+        return showToast('Please enter your nickname!', 'error');
+      }
       if (word.length < 4 || word.length > 6) {
-        return showToast('Your secret word must be 4 to 6 letters!', 'error');
+        return showToast('Secret word must be 4 to 6 letters!', 'error');
       }
 
-      const token = encodeSecretPayload({
-        n: nick,
-        a: state.studentGenForm.avatarIndex,
-        w: word,
-        h: hint
-      });
-
-      const baseUrl = window.location.origin + window.location.pathname;
-      const fullLink = `${baseUrl}?s=${token}`;
-      state.generatedLink = fullLink;
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(fullLink).then(() => {
-          showToast('Secret link copied! Paste it in the class chat.', 'success');
-        }).catch(() => {});
-      }
-      render();
-    }
-
-    function handlePasteStudentLink(val) {
-      state.studentLinkInput = val;
-      const decoded = decodeSecretPayload(val);
-      if (decoded) {
-        state.importedStudent = decoded;
-        showToast(`Loaded ${decoded.nickname}'s hidden word (${decoded.secretWord.length} letters)!`, 'success');
-      } else {
-        state.importedStudent = null;
-      }
-      render();
-    }
-
-    function handlePickMysteryWordForStudent() {
-      const pick = MYSTERY_BANK[Math.floor(Math.random() * MYSTERY_BANK.length)];
-      const currentAvatar = state.importedStudent ? state.importedStudent.avatar : ASSETS.avatars[1];
-      const currentNick = state.importedStudent ? state.importedStudent.nickname : 'Student';
-      state.importedStudent = {
-        nickname: currentNick,
-        avatar: currentAvatar,
-        secretWord: pick.word,
-        hint: pick.hint,
-        isMystery: true
-      };
-      state.studentLinkInput = '';
-      showToast(`Hidden mystery word picked (${pick.word.length} letters)!`, 'success');
-      render();
-    }
-
-    function handleStartMatch() {
-      const tNick = state.hostForm.nickname.trim();
-      const tWord = sanitizeWord(state.hostForm.secretWord);
-      const tHint = state.hostForm.hint.trim();
-
-      if (!tNick) return showToast('Enter your nickname first!', 'error');
-      if (tWord.length < 4 || tWord.length > 6) {
-        return showToast('Your secret word must be 4 to 6 letters!', 'error');
-      }
-      if (!state.importedStudent) {
-        return showToast("Paste your student's Secret Link OR click Random Mystery Word!", 'error');
-      }
-
-      state.match = {
-        turn: 'p1', // p1 = Teacher, p2 = Student
-        status: 'playing',
-        p1: {
-          nickname: tNick,
-          avatar: ASSETS.avatars[state.hostForm.avatarIndex],
-          secretWord: tWord,
-          hint: tHint,
-          guesses: [],
-          done: false,
-          won: false
-        },
-        p2: {
-          nickname: state.importedStudent.nickname,
-          avatar: state.importedStudent.avatar,
-          secretWord: state.importedStudent.secretWord,
-          hint: state.importedStudent.hint,
-          guesses: [],
-          done: false,
-          won: false
-        }
+      state.game = {
+        setterNickname: nick,
+        setterAvatar: ASSETS.avatars[state.form.avatarIndex],
+        secretWord: word,
+        hint: hint,
+        guesses: [],
+        status: 'playing', // 'playing' | 'won' | 'lost'
+        won: false
       };
 
       state.screen = 'game';
@@ -487,20 +307,11 @@
       render();
     }
 
-    // =========================================================================
-    // GAMEPLAY ENGINE (SCREEN-SHARE TURN ALTERNATION)
-    // =========================================================================
     function handleKeyInput(key) {
-      if (state.screen !== 'game' || !state.match) return;
-      if (state.match.status !== 'playing') return;
+      if (state.screen !== 'game' || !state.game) return;
+      if (state.game.status !== 'playing') return;
 
-      const activeSlot = state.match.turn;
-      const opponentSlot = activeSlot === 'p1' ? 'p2' : 'p1';
-      const activePlayer = state.match[activeSlot];
-      const targetSecret = state.match[opponentSlot].secretWord;
-
-      if (activePlayer.done) return;
-      const targetLen = targetSecret.length;
+      const targetLen = state.game.secretWord.length;
 
       if (key === 'BACKSPACE' || key === 'DEL') {
         state.currentGuess = state.currentGuess.slice(0, -1);
@@ -516,14 +327,11 @@
     }
 
     function submitGuess() {
-      const activeSlot = state.match.turn;
-      const opponentSlot = activeSlot === 'p1' ? 'p2' : 'p1';
-      const activePlayer = state.match[activeSlot];
-      const opponentPlayer = state.match[opponentSlot];
-      const targetSecret = opponentPlayer.secretWord;
+      const g = state.game;
+      const targetSecret = g.secretWord;
 
       if (state.currentGuess.length !== targetSecret.length) {
-        state.shakingRow = activePlayer.guesses.length;
+        state.shakingRow = g.guesses.length;
         showToast(`Type a ${targetSecret.length}-letter word!`, 'error');
         render();
         setTimeout(() => { state.shakingRow = -1; render(); }, 400);
@@ -532,43 +340,38 @@
 
       const guess = state.currentGuess;
       state.currentGuess = '';
-      state.revealingRow = activePlayer.guesses.length;
+      state.revealingRow = g.guesses.length;
       setTimeout(() => { state.revealingRow = -1; render(); }, 550);
 
-      const updatedGuesses = [...activePlayer.guesses, guess];
-      const won = guess === targetSecret;
-      const done = won || updatedGuesses.length >= 6;
+      g.guesses.push(guess);
 
-      activePlayer.guesses = updatedGuesses;
-      activePlayer.won = won;
-      activePlayer.done = done;
-
-      const bothDone = done && opponentPlayer.done;
-      if (bothDone) {
-        state.match.status = 'finished';
+      if (guess === targetSecret) {
+        g.status = 'won';
+        g.won = true;
         setTimeout(() => {
           state.showEndModal = true;
           render();
-        }, 750);
-      } else if (!opponentPlayer.done) {
-        state.match.turn = opponentSlot;
-      } else {
-        state.match.turn = activeSlot;
+        }, 700);
+      } else if (g.guesses.length >= 6) {
+        g.status = 'lost';
+        g.won = false;
+        setTimeout(() => {
+          state.showEndModal = true;
+          render();
+        }, 700);
       }
 
       render();
     }
 
-    function handleNewRound() {
-      state.hostForm.secretWord = '';
-      state.hostForm.hint = '';
-      state.importedStudent = null;
-      state.studentLinkInput = '';
-      state.match = null;
+    function handlePlayAgain() {
+      state.form.secretWord = '';
+      state.form.hint = '';
+      state.game = null;
       state.currentGuess = '';
       state.showEndModal = false;
+      state.showSecretWord = false;
       state.screen = 'setup';
-      state.setupTab = 'host';
       render();
     }
 
@@ -586,297 +389,122 @@
     // RENDERING VIEWS
     // =========================================================================
     function renderSetupScreen() {
-      const isHostTab = state.setupTab === 'host';
+      const wordClean = sanitizeWord(state.form.secretWord);
+      const wordLen = wordClean.length;
+      const isValidLen = wordLen >= 4 && wordLen <= 6;
+
+      let lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-700 text-slate-300">${wordLen}/6 letters</span>`;
+      if (wordLen > 0 && !isValidLen) {
+        lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-rose-500/30 text-rose-200 border border-rose-400/50">${wordLen} letters (needs 4–6)</span>`;
+      } else if (isValidLen) {
+        lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/50">✓ ${wordLen} letters (Ready!)</span>`;
+      }
 
       return `
         <div class="w-full min-h-[100dvh] flex flex-col justify-center items-center p-3 sm:p-6">
-          <div class="w-full max-w-2xl glass-panel rounded-3xl p-5 sm:p-8">
-            <!-- Branding Header -->
-            <div class="text-center mb-5">
+          <div class="w-full max-w-xl glass-panel rounded-3xl p-5 sm:p-8">
+            <!-- Header -->
+            <div class="text-center mb-6">
               <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-xs sm:text-sm font-extrabold uppercase tracking-wider mb-1.5">
-                A Couple Teachers • Vocabulary Duel
+                A Couple Teachers • Classroom Word Game
               </div>
               <h1 class="font-display text-3xl sm:text-5xl font-bold tracking-tight text-white drop-shadow-lg">
                 A Couple Words
               </h1>
               <p class="text-slate-200 text-sm sm:text-base mt-1 font-semibold">
-                Screen-share word battle! Set your word and import your student's secret link.
+                Set up your secret word before sharing your screen, then let your partner guess!
               </p>
             </div>
 
-            <!-- Role Switcher Tabs -->
-            <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-950/80 rounded-2xl mb-5 border border-white/10">
-              <button onclick="setSetupTab('host')"
-                class="py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer ${isHostTab ? 'bg-emerald-500 text-slate-950 shadow-lg' : 'text-slate-300 hover:text-white'}">
-                🖥️ Start Match (Teacher)
-              </button>
-              <button onclick="setSetupTab('student')"
-                class="py-2.5 px-3 rounded-xl font-extrabold text-sm sm:text-base transition flex items-center justify-center gap-2 cursor-pointer ${!isHostTab ? 'bg-sky-400 text-slate-950 shadow-lg' : 'text-slate-300 hover:text-white'}">
-                🔗 Create Student Link
-              </button>
-            </div>
-
-            ${isHostTab ? renderHostTab() : renderStudentGeneratorTab()}
-          </div>
-        </div>
-      `;
-    }
-
-    function renderHostTab() {
-      const wordClean = sanitizeWord(state.hostForm.secretWord);
-      const wordLen = wordClean.length;
-      const isValidLen = wordLen >= 4 && wordLen <= 6;
-      const imp = state.importedStudent;
-
-      let lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-700 text-slate-300">${wordLen}/6</span>`;
-      if (wordLen > 0 && !isValidLen) {
-        lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-rose-500/30 text-rose-200 border border-rose-400/50">${wordLen} (4–6)</span>`;
-      } else if (isValidLen) {
-        lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/50">✓ ${wordLen} letters</span>`;
-      }
-
-      return `
-        <!-- SECTION A: TEACHER SETUP -->
-        <div class="mb-5 pb-5 border-b border-white/15">
-          <div class="flex items-center justify-between mb-3">
-            <h2 class="font-display text-xl sm:text-2xl font-bold text-emerald-300">Player 1 — Your Setup</h2>
-            <span class="text-xs font-bold text-slate-300">Tip: Pause screen share while typing your word</span>
-          </div>
-
-          <!-- Avatar Picker -->
-          <div class="mb-4">
-            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-2">
-              Your Avatar
-            </label>
-            <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-2.5">
-              ${ASSETS.avatars.map((url, idx) => `
-                <button type="button" onclick="selectHostAvatar(${idx})"
-                  class="avatar-option aspect-square rounded-2xl overflow-hidden bg-slate-800/80 p-1 cursor-pointer ${state.hostForm.avatarIndex === idx ? 'selected' : 'opacity-80 hover:opacity-100'}">
-                  <img src="${url}" alt="Avatar ${idx + 1}" class="w-full h-full object-contain rounded-xl" />
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-            <div>
-              <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-1">
-                Your Nickname
+            <!-- 1. Avatar Picker -->
+            <div class="mb-5">
+              <label class="block text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 mb-2">
+                1. Choose Your Avatar
               </label>
-              <input type="text" maxlength="16" placeholder="e.g. Teacher Alex"
-                value="${state.hostForm.nickname}"
-                oninput="updateHostForm('nickname', this.value)"
-                class="w-full px-4 py-2.5 rounded-xl bg-slate-950/85 border-2 border-white/15 focus:border-emerald-400 focus:outline-none text-white font-bold text-base placeholder-slate-500" />
+              <div class="grid grid-cols-4 sm:grid-cols-8 gap-2.5">
+                ${ASSETS.avatars.map((url, idx) => `
+                  <button type="button" onclick="selectAvatar(${idx})"
+                    class="avatar-option aspect-square rounded-2xl overflow-hidden bg-slate-800/80 p-1 cursor-pointer ${state.form.avatarIndex === idx ? 'selected' : 'opacity-80 hover:opacity-100'}">
+                    <img src="${url}" alt="Avatar ${idx + 1}" class="w-full h-full object-contain rounded-xl" />
+                  </button>
+                `).join('')}
+              </div>
             </div>
 
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
-                  Your Secret Word (4–6)
+            <!-- 2. Nickname & 3. Secret Word -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+              <div>
+                <label class="block text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200 mb-1.5">
+                  2. Your Nickname
                 </label>
-                ${lenBadge}
+                <input type="text" maxlength="16" placeholder="e.g. Teacher Alex"
+                  value="${state.form.nickname}"
+                  oninput="updateForm('nickname', this.value)"
+                  class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border-2 border-white/15 focus:border-emerald-400 focus:outline-none text-white font-bold text-base sm:text-lg placeholder-slate-500" />
               </div>
-              <div class="relative flex items-center">
-                <input id="host-secret-input" type="${state.showSecretWord ? 'text' : 'password'}" maxlength="6" placeholder="•••••"
-                  value="${state.hostForm.secretWord}"
-                  oninput="updateHostSecret(this.value)"
-                  class="w-full px-4 py-2.5 pr-11 rounded-xl bg-slate-950/85 border-2 ${wordLen > 0 ? (isValidLen ? 'border-emerald-400' : 'border-rose-400') : 'border-white/15'} focus:outline-none text-white font-display font-bold tracking-widest uppercase text-lg placeholder-slate-500" />
-                <button type="button" onclick="toggleSecretVisibility()" title="Show/Hide Word"
-                  class="absolute right-3 text-slate-400 hover:text-white text-lg cursor-pointer">
-                  ${state.showSecretWord ? '🙈' : '👁️'}
-                </button>
+
+              <div>
+                <div class="flex items-center justify-between mb-1.5">
+                  <label class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200">
+                    3. Secret Word (4–6)
+                  </label>
+                  ${lenBadge}
+                </div>
+                <div class="relative flex items-center">
+                  <input id="input-secret" type="${state.showSecretWord ? 'text' : 'password'}" maxlength="6" placeholder="•••••"
+                    value="${state.form.secretWord}"
+                    oninput="updateSecretWord(this.value)"
+                    class="w-full px-4 py-3 pr-11 rounded-xl bg-slate-950/85 border-2 ${wordLen > 0 ? (isValidLen ? 'border-emerald-400' : 'border-rose-400') : 'border-white/15'} focus:outline-none text-white font-display font-bold tracking-widest uppercase text-lg sm:text-xl placeholder-slate-500" />
+                  <button type="button" onclick="toggleSecretVisibility()" title="Show/Hide Word"
+                    class="absolute right-3 text-slate-400 hover:text-white text-lg cursor-pointer">
+                    ${state.showSecretWord ? '🙈' : '👁️'}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div>
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
-                Clue / Hint for Student <span class="text-slate-400 font-semibold">(Optional)</span>
-              </label>
-              <span class="text-xs font-bold text-amber-300">🔓 Unlocks on Attempt #3</span>
+            <!-- 4. Optional Clue -->
+            <div class="mb-6">
+              <div class="flex items-center justify-between mb-1.5">
+                <label class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-200">
+                  4. Clue / Hint in English <span class="text-slate-400 font-semibold">(Optional)</span>
+                </label>
+                <span class="text-xs font-bold text-amber-300">🔓 Unlocks on Attempt #3</span>
+              </div>
+              <input type="text" maxlength="80" placeholder="e.g. A fruit we studied in today's lesson"
+                value="${state.form.hint}"
+                oninput="updateForm('hint', this.value)"
+                class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border-2 border-white/15 focus:border-amber-400 focus:outline-none text-white font-semibold text-base placeholder-slate-500" />
             </div>
-            <input type="text" maxlength="80" placeholder="e.g. A fruit we learned in today's lesson"
-              value="${state.hostForm.hint}"
-              oninput="updateHostForm('hint', this.value)"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-950/85 border-2 border-white/15 focus:border-amber-400 focus:outline-none text-white font-semibold text-sm sm:text-base placeholder-slate-500" />
-          </div>
-        </div>
 
-        <!-- SECTION B: STUDENT SECRET IMPORT -->
-        <div class="mb-6">
-          <div class="flex items-center justify-between mb-2">
-            <h2 class="font-display text-xl sm:text-2xl font-bold text-sky-300">Player 2 — Student's Hidden Word</h2>
-            <button type="button" onclick="handlePickMysteryWordForStudent()"
-              class="text-xs font-extrabold px-3 py-1.5 rounded-xl bg-amber-400/20 hover:bg-amber-400/30 border border-amber-300/40 text-amber-200 transition cursor-pointer">
-              🎲 Random Mystery Word
+            <button onclick="handleStartRound()"
+              class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display font-bold text-xl sm:text-2xl shadow-lg transition transform active:scale-98 cursor-pointer">
+              🚀 Go to Game Board
             </button>
           </div>
-
-          <p class="text-xs sm:text-sm text-slate-300 mb-3">
-            Ask your student to open this page, switch to <strong>"Create Student Link"</strong>, and paste their secret link in chat:
-          </p>
-
-          <input type="text" placeholder="Paste student's secret link here (https://...?s=...)"
-            value="${state.studentLinkInput}"
-            oninput="handlePasteStudentLink(this.value)"
-            class="w-full px-4 py-3 rounded-xl bg-slate-950/85 border-2 ${imp ? 'border-emerald-400' : 'border-white/15'} focus:border-sky-400 focus:outline-none text-white font-semibold text-sm placeholder-slate-500 mb-3" />
-
-          ${imp ? `
-            <div class="flex items-center gap-3.5 p-3 rounded-2xl bg-emerald-500/15 border border-emerald-400/40">
-              <img src="${imp.avatar}" class="w-14 h-14 object-contain bg-slate-900/70 rounded-xl p-1 shrink-0" />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="font-display font-bold text-lg text-white truncate">${imp.nickname}</span>
-                  <span class="text-xs font-extrabold px-2 py-0.5 rounded-full bg-emerald-500/30 text-emerald-200">✓ Ready</span>
-                </div>
-                <div class="text-xs sm:text-sm text-slate-200 font-bold">
-                  Hidden Word: <span class="tracking-widest text-amber-300">${'•'.repeat(imp.secretWord.length)}</span> (${imp.secretWord.length} letters)
-                  ${imp.hint ? ' • <span class="text-sky-300">Includes Clue</span>' : ''}
-                </div>
-              </div>
-              <button type="button" onclick="clearImportedStudent()" class="text-xs font-bold text-slate-300 hover:text-white px-2 py-1 cursor-pointer">
-                ✕
-              </button>
-            </div>
-          ` : `
-            <div class="p-3 rounded-2xl bg-slate-900/60 border border-dashed border-white/15 text-center text-xs sm:text-sm text-slate-400 font-semibold">
-              Waiting for student's secret link (or click <strong>🎲 Random Mystery Word</strong> above so neither of you knows!)
-            </div>
-          `}
-        </div>
-
-        <button onclick="handleStartMatch()"
-          class="w-full py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display font-bold text-xl sm:text-2xl shadow-lg transition transform active:scale-98 cursor-pointer">
-          🚀 Start Vocabulary Duel!
-        </button>
-      `;
-    }
-
-    function renderStudentGeneratorTab() {
-      const wordClean = sanitizeWord(state.studentGenForm.secretWord);
-      const wordLen = wordClean.length;
-      const isValidLen = wordLen >= 4 && wordLen <= 6;
-
-      let lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-slate-700 text-slate-300">${wordLen}/6</span>`;
-      if (wordLen > 0 && !isValidLen) {
-        lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-rose-500/30 text-rose-200 border border-rose-400/50">${wordLen} (4–6)</span>`;
-      } else if (isValidLen) {
-        lenBadge = `<span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-emerald-500/30 text-emerald-200 border border-emerald-400/50">✓ ${wordLen} letters</span>`;
-      }
-
-      return `
-        <div>
-          <div class="mb-4">
-            <h2 class="font-display text-xl sm:text-2xl font-bold text-sky-300">Student Secret Word Generator</h2>
-            <p class="text-xs sm:text-sm text-slate-300 mt-0.5">
-              Choose your avatar and secret word on your own device, then send the encoded link to your teacher!
-            </p>
-          </div>
-
-          <div class="mb-4">
-            <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-2">
-              1. Pick Your Avatar
-            </label>
-            <div class="grid grid-cols-4 sm:grid-cols-8 gap-2 sm:gap-2.5">
-              ${ASSETS.avatars.map((url, idx) => `
-                <button type="button" onclick="selectStudentAvatar(${idx})"
-                  class="avatar-option aspect-square rounded-2xl overflow-hidden bg-slate-800/80 p-1 cursor-pointer ${state.studentGenForm.avatarIndex === idx ? 'selected' : 'opacity-80 hover:opacity-100'}">
-                  <img src="${url}" alt="Avatar ${idx + 1}" class="w-full h-full object-contain rounded-xl" />
-                </button>
-              `).join('')}
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
-            <div>
-              <label class="block text-xs font-extrabold uppercase tracking-wider text-slate-300 mb-1">
-                2. Your Nickname
-              </label>
-              <input type="text" maxlength="16" placeholder="e.g. Maria"
-                value="${state.studentGenForm.nickname}"
-                oninput="updateStudentGenForm('nickname', this.value)"
-                class="w-full px-4 py-2.5 rounded-xl bg-slate-950/85 border-2 border-white/15 focus:border-sky-400 focus:outline-none text-white font-bold text-base placeholder-slate-500" />
-            </div>
-
-            <div>
-              <div class="flex items-center justify-between mb-1">
-                <label class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
-                  3. Secret Word (4–6)
-                </label>
-                ${lenBadge}
-              </div>
-              <input id="student-secret-input" type="text" maxlength="6" placeholder="e.g. TIGER"
-                value="${state.studentGenForm.secretWord}"
-                oninput="updateStudentGenSecret(this.value)"
-                class="w-full px-4 py-2.5 rounded-xl bg-slate-950/85 border-2 ${wordLen > 0 ? (isValidLen ? 'border-emerald-400' : 'border-rose-400') : 'border-white/15'} focus:outline-none text-white font-display font-bold tracking-widest uppercase text-lg placeholder-slate-500" />
-            </div>
-          </div>
-
-          <div class="mb-5">
-            <div class="flex items-center justify-between mb-1">
-              <label class="text-xs font-extrabold uppercase tracking-wider text-slate-300">
-                4. Clue / Hint in English <span class="text-slate-400 font-semibold">(Optional)</span>
-              </label>
-              <span class="text-xs font-bold text-amber-300">🔓 Unlocks on Attempt #3</span>
-            </div>
-            <input type="text" maxlength="80" placeholder="e.g. A big wild cat with stripes"
-              value="${state.studentGenForm.hint}"
-              oninput="updateStudentGenForm('hint', this.value)"
-              class="w-full px-4 py-2.5 rounded-xl bg-slate-950/85 border-2 border-white/15 focus:border-amber-400 focus:outline-none text-white font-semibold text-sm sm:text-base placeholder-slate-500" />
-          </div>
-
-          <button onclick="handleGenerateStudentLink()"
-            class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-sky-400 to-indigo-500 hover:from-sky-300 hover:to-indigo-400 text-slate-950 font-display font-bold text-xl shadow-lg transition transform active:scale-98 cursor-pointer mb-4">
-            🔗 Generate & Copy Secret Link
-          </button>
-
-          ${state.generatedLink ? `
-            <div class="p-4 rounded-2xl bg-emerald-500/15 border-2 border-emerald-400/50 text-center">
-              <div class="text-xs sm:text-sm font-extrabold text-emerald-300 mb-1.5">
-                ✅ Secret Link Ready! Your word is hidden inside this link:
-              </div>
-              <div class="flex gap-2">
-                <input type="text" readonly value="${state.generatedLink}"
-                  class="flex-1 px-3 py-2 rounded-xl bg-slate-950/90 border border-white/15 text-xs text-slate-300 font-mono" />
-                <button type="button" onclick="copyGeneratedLink()"
-                  class="px-4 py-2 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-slate-950 font-extrabold text-xs sm:text-sm cursor-pointer">
-                  Copy
-                </button>
-              </div>
-              <div class="text-xs text-slate-300 mt-2">
-                Now paste this link in your video call chat for your teacher!
-              </div>
-            </div>
-          ` : ''}
         </div>
       `;
     }
 
     function renderGameScreen() {
-      const m = state.match;
-      if (!m) return '';
+      const g = state.game;
+      if (!g) return '';
 
-      const viewingSlot = m.turn;
-      const opponentSlot = viewingSlot === 'p1' ? 'p2' : 'p1';
-
-      const viewer = m[viewingSlot];
-      const opponent = m[opponentSlot];
-      const targetSecret = opponent.secretWord;
+      const targetSecret = g.secretWord;
       const wordLen = targetSecret.length;
-      const guesses = viewer.guesses || [];
+      const guesses = g.guesses || [];
       const activeRowIdx = guesses.length;
 
-      const hintText = opponent.hint;
+      const hintText = g.hint;
       const attemptsMade = guesses.length;
-      const hintUnlocked = attemptsMade >= 2 || viewer.done;
+      const hintUnlocked = attemptsMade >= 2 || g.status !== 'playing';
 
       const keyStates = getKeyboardStates(guesses, targetSecret);
 
       let boardRowsHtml = '';
       for (let r = 0; r < 6; r++) {
         const isPastRow = r < guesses.length;
-        const isCurrentRow = r === activeRowIdx && !viewer.done && m.status === 'playing';
+        const isCurrentRow = r === activeRowIdx && g.status === 'playing';
         const rowGuess = isPastRow ? guesses[r] : (isCurrentRow ? state.currentGuess : '');
         const rowEval = isPastRow ? evaluateGuess(rowGuess, targetSecret) : null;
         const shakeClass = state.shakingRow === r ? 'row-shake' : '';
@@ -903,79 +531,55 @@
         ['ENTER','Z','X','C','V','B','N','M','DEL']
       ];
 
-      let statusBannerText = '';
-      let statusBannerStyle = '';
-      if (m.status === 'finished') {
-        statusBannerText = '🏁 Match Complete!';
-        statusBannerStyle = 'bg-amber-400 text-slate-950';
-      } else {
-        statusBannerText = `🎯 ${viewer.nickname}'s Turn — Guess ${opponent.nickname}'s word (${wordLen} letters)`;
-        statusBannerStyle = 'bg-emerald-400 text-slate-950';
-      }
-
       return `
         <div class="w-full h-[100dvh] flex flex-col justify-between items-center px-2 py-2 sm:px-5 sm:py-3 overflow-hidden">
           <!-- Top Bar -->
-          <div class="w-full max-w-5xl flex items-center justify-between gap-2">
+          <div class="w-full max-w-4xl flex items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="font-display font-bold text-lg sm:text-2xl text-white drop-shadow">A Couple Words</span>
-              <span class="text-xs sm:text-sm font-extrabold px-2.5 py-0.5 rounded-full bg-white/15 text-slate-200">
+              <span class="hidden sm:inline-block text-xs font-extrabold px-2.5 py-0.5 rounded-full bg-white/15 text-slate-200">
                 A Couple Teachers
               </span>
             </div>
 
-            <button onclick="handleNewRound()" class="px-3 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/20 text-xs sm:text-sm font-extrabold text-slate-200 transition cursor-pointer">
-              New Match
+            <button onclick="handlePlayAgain()" class="px-3.5 py-1.5 rounded-xl bg-slate-900/80 hover:bg-slate-800 border border-white/20 text-xs sm:text-sm font-extrabold text-slate-200 transition cursor-pointer">
+              New Word
             </button>
           </div>
 
-          <!-- Players HUD -->
-          <div class="w-full max-w-5xl grid grid-cols-2 gap-2.5 sm:gap-5 my-1">
-            <!-- Player 1 Card -->
-            <div class="glass-panel rounded-2xl px-3 py-2 sm:px-5 sm:py-3 flex items-center gap-3 sm:gap-4 border-2 transition ${m.turn === 'p1' && m.status === 'playing' ? 'active-turn-ring' : 'border-white/15'}">
-              <img src="${m.p1.avatar}" class="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl object-contain bg-slate-900/70 p-1 shrink-0" />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-display font-bold text-lg sm:text-2xl text-white truncate">${m.p1.nickname}</span>
+          <!-- Host / Word Setter Banner -->
+          <div class="w-full max-w-2xl glass-panel rounded-2xl px-4 py-2.5 sm:px-6 sm:py-3 flex items-center justify-between gap-3 my-1 border-2 border-emerald-400/40">
+            <div class="flex items-center gap-3 sm:gap-4 min-w-0">
+              <img src="${g.setterAvatar}" class="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl object-contain bg-slate-900/70 p-1 shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-extrabold uppercase tracking-wider text-emerald-300">
+                  Word Chosen By
+                </div>
+                <div class="font-display font-bold text-xl sm:text-3xl text-white truncate">
+                  ${g.setterNickname}
                 </div>
                 <div class="text-xs sm:text-base text-slate-200 font-bold mt-0.5">
-                  Attempts: <span class="text-amber-300">${m.p1.guesses.length}/6</span>
-                  ${m.p1.done ? (m.p1.won ? ' • <span class="text-emerald-400">Solved!</span>' : ' • <span class="text-rose-400">Done</span>') : ''}
+                  Mystery Word: <span class="text-amber-300">${wordLen} letters</span>
                 </div>
               </div>
             </div>
 
-            <!-- Player 2 Card -->
-            <div class="glass-panel rounded-2xl px-3 py-2 sm:px-5 sm:py-3 flex items-center gap-3 sm:gap-4 border-2 transition ${m.turn === 'p2' && m.status === 'playing' ? 'active-turn-ring' : 'border-white/15'}">
-              <img src="${m.p2.avatar}" class="w-16 h-16 sm:w-20 sm:h-20 md:w-24 md:h-24 rounded-2xl object-contain bg-slate-900/70 p-1 shrink-0" />
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-1.5">
-                  <span class="font-display font-bold text-lg sm:text-2xl text-white truncate">${m.p2.nickname}</span>
-                </div>
-                <div class="text-xs sm:text-base text-slate-200 font-bold mt-0.5">
-                  Attempts: <span class="text-amber-300">${m.p2.guesses.length}/6</span>
-                  ${m.p2.done ? (m.p2.won ? ' • <span class="text-emerald-400">Solved!</span>' : ' • <span class="text-rose-400">Done</span>') : ''}
-                </div>
-              </div>
+            <div class="text-right shrink-0 bg-slate-950/75 px-3.5 py-2 rounded-xl border border-white/10">
+              <div class="text-[11px] sm:text-xs font-extrabold uppercase text-slate-400">Attempts</div>
+              <div class="font-display font-bold text-2xl sm:text-3xl text-amber-300">${guesses.length}/6</div>
             </div>
           </div>
 
-          <!-- Turn Banner & Clue Box -->
-          <div class="w-full max-w-2xl flex flex-col items-center gap-1.5">
-            <div class="w-full text-center py-1.5 sm:py-2 px-4 rounded-xl font-display font-bold text-sm sm:text-lg shadow-lg ${statusBannerStyle}">
-              ${statusBannerText}
+          <!-- Clue Box -->
+          ${hintText ? `
+            <div class="w-full max-w-2xl glass-panel rounded-xl px-4 py-1.5 sm:py-2 flex items-center justify-center gap-2 text-center border ${hintUnlocked ? 'border-amber-400/60 bg-amber-500/15' : 'border-white/15'}">
+              ${hintUnlocked
+                ? `<span class="text-amber-300 font-extrabold text-xs sm:text-sm uppercase shrink-0">💡 Clue:</span>
+                   <span class="text-white font-bold text-xs sm:text-base truncate">"${hintText}"</span>`
+                : `<span class="text-slate-300 font-bold text-xs sm:text-sm">🔒 Clue unlocks on Attempt #3 (${2 - attemptsMade} more ${2 - attemptsMade === 1 ? 'try' : 'tries'})</span>`
+              }
             </div>
-
-            ${hintText ? `
-              <div class="w-full glass-panel rounded-xl px-3.5 py-1.5 sm:py-2 flex items-center justify-center gap-2 text-center border ${hintUnlocked ? 'border-amber-400/60 bg-amber-500/15' : 'border-white/15'}">
-                ${hintUnlocked
-                  ? `<span class="text-amber-300 font-extrabold text-xs sm:text-sm uppercase shrink-0">💡 Clue:</span>
-                     <span class="text-white font-bold text-xs sm:text-base truncate">"${hintText}"</span>`
-                  : `<span class="text-slate-300 font-bold text-xs sm:text-sm">🔒 Clue unlocks on Attempt #3 (${2 - attemptsMade} more ${2 - attemptsMade === 1 ? 'try' : 'tries'})</span>`
-                }
-              </div>
-            ` : ''}
-          </div>
+          ` : ''}
 
           <!-- 6-Row Word Board -->
           <div class="flex-1 flex flex-col justify-center items-center gap-1.5 sm:gap-2 my-1">
@@ -1002,65 +606,28 @@
     }
 
     function renderEndModal() {
-      const m = state.match;
-      const p1 = m.p1;
-      const p2 = m.p2;
-
-      let headline = 'Match Complete!';
-      let subtext = 'Both players have finished their boards!';
-      if (p1.won && p2.won) {
-        if (p1.guesses.length < p2.guesses.length) {
-          headline = `🏆 ${p1.nickname} Wins!`;
-          subtext = `Both solved the words, and ${p1.nickname} did it in fewer tries (${p1.guesses.length} vs ${p2.guesses.length})!`;
-        } else if (p2.guesses.length < p1.guesses.length) {
-          headline = `🏆 ${p2.nickname} Wins!`;
-          subtext = `Both solved the words, and ${p2.nickname} did it in fewer tries (${p2.guesses.length} vs ${p1.guesses.length})!`;
-        } else {
-          headline = '🤝 Incredible Tie!';
-          subtext = `Both players solved the secret words in ${p1.guesses.length} attempts!`;
-        }
-      } else if (p1.won) {
-        headline = `🏆 ${p1.nickname} Wins!`;
-        subtext = `${p1.nickname} cracked the secret word in ${p1.guesses.length}/6 attempts!`;
-      } else if (p2.won) {
-        headline = `🏆 ${p2.nickname} Wins!`;
-        subtext = `${p2.nickname} cracked the secret word in ${p2.guesses.length}/6 attempts!`;
-      } else {
-        headline = '😅 Tough Vocabulary!';
-        subtext = 'Neither word was guessed this round. Check the answers below!';
-      }
+      const g = state.game;
+      const headline = g.won ? '🎉 Word Cracked!' : '😅 Out of Attempts!';
+      const subtext = g.won
+        ? `Solved ${g.setterNickname}'s secret word in ${g.guesses.length}/6 ${g.guesses.length === 1 ? 'try' : 'tries'}!`
+        : `Nice effort! Here is ${g.setterNickname}'s secret word:`;
 
       return `
         <div class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
-          <div class="w-full max-w-xl glass-panel rounded-3xl p-6 sm:p-8 text-center border-2 border-amber-400/50">
+          <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-8 text-center border-2 ${g.won ? 'border-emerald-400/60' : 'border-amber-400/50'}">
+            <img src="${g.setterAvatar}" class="w-24 h-24 mx-auto object-contain mb-3" />
             <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mb-1">${headline}</h2>
-            <p class="text-slate-200 text-sm sm:text-base font-semibold mb-6">${subtext}</p>
+            <p class="text-slate-200 text-sm sm:text-base font-semibold mb-5">${subtext}</p>
 
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-              <div class="bg-slate-900/90 rounded-2xl p-4 border ${p1.won ? 'border-emerald-400/60' : 'border-white/15'}">
-                <img src="${p1.avatar}" class="w-20 h-20 mx-auto object-contain mb-2" />
-                <div class="font-display font-bold text-xl text-white">${p1.nickname}</div>
-                <div class="text-xs sm:text-sm font-bold ${p1.won ? 'text-emerald-400' : 'text-rose-400'} mb-2">
-                  ${p1.won ? `Solved in ${p1.guesses.length}/6` : 'Used all 6 tries'}
-                </div>
-                <div class="text-xs text-slate-400 uppercase font-extrabold">Secret Word Set:</div>
-                <div class="font-display text-2xl font-bold tracking-widest text-amber-300 mt-0.5">${p1.secretWord}</div>
-              </div>
-
-              <div class="bg-slate-900/90 rounded-2xl p-4 border ${p2.won ? 'border-emerald-400/60' : 'border-white/15'}">
-                <img src="${p2.avatar}" class="w-20 h-20 mx-auto object-contain mb-2" />
-                <div class="font-display font-bold text-xl text-white">${p2.nickname}</div>
-                <div class="text-xs sm:text-sm font-bold ${p2.won ? 'text-emerald-400' : 'text-rose-400'} mb-2">
-                  ${p2.won ? `Solved in ${p2.guesses.length}/6` : 'Used all 6 tries'}
-                </div>
-                <div class="text-xs text-slate-400 uppercase font-extrabold">Secret Word Set:</div>
-                <div class="font-display text-2xl font-bold tracking-widest text-amber-300 mt-0.5">${p2.secretWord}</div>
-              </div>
+            <div class="bg-slate-900/90 rounded-2xl p-4 border border-white/15 mb-6">
+              <div class="text-xs text-slate-400 uppercase font-extrabold">Secret Word</div>
+              <div class="font-display text-3xl sm:text-4xl font-bold tracking-widest text-amber-300 mt-1">${g.secretWord}</div>
+              ${g.hint ? `<div class="text-xs sm:text-sm text-slate-300 mt-2 italic">"${g.hint}"</div>` : ''}
             </div>
 
-            <button onclick="handleNewRound()"
-              class="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display font-bold text-lg sm:text-xl shadow-lg transition cursor-pointer">
-              🔄 Play Another Round
+            <button onclick="handlePlayAgain()"
+              class="w-full py-4 px-5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-display font-bold text-lg sm:text-xl shadow-lg transition cursor-pointer">
+              🔄 Switch Turns / New Word
             </button>
           </div>
         </div>
@@ -1070,42 +637,20 @@
     // =========================================================================
     // UI EVENT BINDINGS
     // =========================================================================
-    window.setSetupTab = (tab) => { state.setupTab = tab; render(); };
-    window.selectHostAvatar = (idx) => { state.hostForm.avatarIndex = idx; render(); };
-    window.selectStudentAvatar = (idx) => { state.studentGenForm.avatarIndex = idx; render(); };
-    window.updateHostForm = (field, val) => { state.hostForm[field] = val; };
-    window.updateStudentGenForm = (field, val) => { state.studentGenForm[field] = val; };
+    window.selectAvatar = (idx) => { state.form.avatarIndex = idx; render(); };
+    window.updateForm = (field, val) => { state.form[field] = val; };
     window.toggleSecretVisibility = () => { state.showSecretWord = !state.showSecretWord; render(); };
-    window.clearImportedStudent = () => { state.importedStudent = null; state.studentLinkInput = ''; render(); };
 
-    window.updateHostSecret = (val) => {
-      state.hostForm.secretWord = sanitizeWord(val);
-      const inputEl = document.getElementById('host-secret-input');
+    window.updateSecretWord = (val) => {
+      state.form.secretWord = sanitizeWord(val);
+      const inputEl = document.getElementById('input-secret');
       const pos = inputEl ? inputEl.selectionStart : null;
       render();
-      const nextEl = document.getElementById('host-secret-input');
+      const nextEl = document.getElementById('input-secret');
       if (nextEl) {
         nextEl.focus();
         if (pos !== null) nextEl.setSelectionRange(pos, pos);
       }
-    };
-
-    window.updateStudentGenSecret = (val) => {
-      state.studentGenForm.secretWord = sanitizeWord(val);
-      const inputEl = document.getElementById('student-secret-input');
-      const pos = inputEl ? inputEl.selectionStart : null;
-      render();
-      const nextEl = document.getElementById('student-secret-input');
-      if (nextEl) {
-        nextEl.focus();
-        if (pos !== null) nextEl.setSelectionRange(pos, pos);
-      }
-    };
-
-    window.copyGeneratedLink = () => {
-      if (!state.generatedLink) return;
-      navigator.clipboard.writeText(state.generatedLink);
-      showToast('Secret link copied to clipboard!', 'success');
     };
 
     function render() {
